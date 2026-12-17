@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: probe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-probe_secret}
+      POSTGRES_DB: probe
+    ports:
+      - "5433:5432"
+    volumes:
+      - probe_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U probe -d probe"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    environment:
+      DATABASE_URL: postgresql+psycopg://probe:${POSTGRES_PASSWORD:-probe_secret}@postgres:5432/probe
+      PROBE_API_KEY: ${PROBE_API_KEY:-dev-key}
+      PROBE_PUBLIC_DEMO: ${PROBE_PUBLIC_DEMO:-true}
+      PROBE_CORS_ORIGINS: ${PROBE_CORS_ORIGINS:-http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001}
+    ports:
+      - "8100:8100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: ./dashboard
+      args:
+        NEXT_PUBLIC_PROBE_API_URL: ${NEXT_PUBLIC_PROBE_API_URL:-http://localhost:8100}
+    environment:
+      NEXT_PUBLIC_PROBE_API_URL: ${NEXT_PUBLIC_PROBE_API_URL:-http://localhost:8100}
+    ports:
+      - "3001:3001"
+    depends_on:
+      - server
+
+volumes:
+  probe_pg:

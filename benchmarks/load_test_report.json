@@ -1,0 +1,14 @@
+{
+  "endpoint": "http://127.0.0.1:8199",
+  "requests": 200,
+  "batch_size": 25,
+  "concurrency": 16,
+  "total_spans": 5000,
+  "errors": 0,
+  "elapsed_s": 7.052,
+  "requests_per_sec": 28.4,
+  "spans_per_sec": 709.1,
+  "p50_ms": 66.25,
+  "p95_ms": 3817.1,
+  "p99_ms": 6551.01
+}

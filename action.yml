@@ -1,0 +1,165 @@
+name: "Probe Eval Quality Gate"
+description: "Run Probe evaluations on pull requests, post a score table comment, and fail regressions below threshold."
+
+inputs:
+  dataset:
+    description: "Path to dataset JSON file or Probe dataset name"
+    required: true
+  target:
+    description: "Python target callable as module:callable"
+    required: true
+  scorers:
+    description: "Comma-separated scorer names or module:callable paths"
+    required: false
+    default: "contains_keywords"
+  fail-under:
+    description: "Minimum passing threshold (0.0 - 1.0)"
+    required: false
+    default: "0.85"
+  metric:
+    description: "Summary metric to gate on (overall_score or pass_rate)"
+    required: false
+    default: "overall_score"
+  name:
+    description: "Experiment name"
+    required: false
+    default: "pr-eval"
+  project:
+    description: "Probe project name"
+    required: false
+    default: "default"
+  model:
+    description: "Optional model label"
+    required: false
+    default: ""
+  prompt-version:
+    description: "Optional prompt version tag"
+    required: false
+    default: ""
+  baseline:
+    description: "Optional baseline experiment ID to compare against"
+    required: false
+    default: ""
+  probe-endpoint:
+    description: "Probe server URL (optional; omit to run locally without upload)"
+    required: false
+    default: ""
+  probe-api-key:
+    description: "Probe API key (optional)"
+    required: false
+    default: ""
+  sdk-path:
+    description: "Optional local path to probe/sdk/python (uses PyPI probe-llm when empty)"
+    required: false
+    default: ""
+  working-directory:
+    description: "Working directory for resolving target module and dataset path"
+    required: false
+    default: "."
+  comment-on-pr:
+    description: "Whether to post/update a PR comment with the score report"
+    required: false
+    default: "true"
+
+outputs:
+  passed:
+    description: "Whether the eval gate passed ('true' or 'false')"
+    value: ${{ steps.run_eval.outputs.passed }}
+  report-path:
+    description: "Path to generated Markdown report"
+    value: /tmp/probe-eval-report.md
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Probe SDK
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.sdk-path }}" ]; then
+          pip install -q -e "${{ inputs.sdk-path }}"
+        else
+          pip install -q probe-llm
+        fi
+
+    - name: Run Probe Eval Gate
+      id: run_eval
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PROBE_ENDPOINT: ${{ inputs.probe-endpoint }}
+        PROBE_API_KEY: ${{ inputs.probe-api-key }}
+        PROBE_PROJECT: ${{ inputs.project }}
+      run: |
+        set +e
+        CMD=(
+          probe eval run
+          --dataset "${{ inputs.dataset }}"
+          --target "${{ inputs.target }}"
+          --scorers "${{ inputs.scorers }}"
+          --fail-under "${{ inputs.fail-under }}"
+          --metric "${{ inputs.metric }}"
+          --name "${{ inputs.name }}"
+          --project "${{ inputs.project }}"
+          --markdown-out /tmp/probe-eval-report.md
+          --json-out /tmp/probe-eval-report.json
+        )
+        if [ -n "${{ inputs.model }}" ]; then
+          CMD+=(--model "${{ inputs.model }}")
+        fi
+        if [ -n "${{ inputs.prompt-version }}" ]; then
+          CMD+=(--prompt-version "${{ inputs.prompt-version }}")
+        fi
+        if [ -n "${{ inputs.baseline }}" ]; then
+          CMD+=(--baseline "${{ inputs.baseline }}")
+        fi
+        if [ -z "${{ inputs.probe-api-key }}" ]; then
+          CMD+=(--no-upload)
+        fi
+
+        "${CMD[@]}"
+        EXIT_CODE=$?
+        echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+        if [ "$EXIT_CODE" -eq 0 ]; then
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "passed=false" >> "$GITHUB_OUTPUT"
+        fi
+        exit 0
+
+    - name: Comment PR Score Diff
+      if: ${{ inputs.comment-on-pr == 'true' && github.event_name == 'pull_request' }}
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const body = fs.readFileSync('/tmp/probe-eval-report.md', 'utf8');
+          const marker = '<!-- probe-eval-gate -->';
+          const { data: comments } = await github.rest.issues.listComments({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: context.issue.number,
+          });
+          const existing = comments.find((c) => c.body && c.body.includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: existing.id,
+              body,
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+          }
+
+    - name: Enforce Quality Gate
+      shell: bash
+      run: |
+        if [ "${{ steps.run_eval.outputs.exit_code }}" != "0" ]; then
+          echo "Probe eval quality gate failed (< ${{ inputs.fail-under }})."
+          exit 1
+        fi

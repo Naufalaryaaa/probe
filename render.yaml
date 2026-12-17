@@ -1,0 +1,25 @@
+databases:
+  - name: probe-db
+    databaseName: probe
+    user: probe
+    plan: free
+
+services:
+  - type: web
+    name: probe-api
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: probe-db
+          property: connectionString
+      - key: PROBE_API_KEY
+        generateValue: true
+      - key: PROBE_PUBLIC_DEMO
+        value: "true"
+      - key: PROBE_CORS_ORIGINS
+        value: "http://localhost:3001,https://probe-dashboard.vercel.app"

@@ -1,0 +1,84 @@
+{
+  "dataset_size": 100,
+  "groundedness_mode": "offline-lexical-baseline",
+  "overall": {
+    "total": 100,
+    "tp": 52,
+    "tn": 46,
+    "fp": 2,
+    "fn": 0,
+    "accuracy": 0.98,
+    "precision": 0.963,
+    "recall": 1.0,
+    "f1": 0.9811,
+    "cohens_kappa": 0.9599
+  },
+  "categories": {
+    "groundedness": {
+      "total": 25,
+      "tp": 13,
+      "tn": 10,
+      "fp": 2,
+      "fn": 0,
+      "accuracy": 0.92,
+      "precision": 0.8667,
+      "recall": 1.0,
+      "f1": 0.9286,
+      "cohens_kappa": 0.8387
+    },
+    "id_language_match": {
+      "total": 25,
+      "tp": 13,
+      "tn": 12,
+      "fp": 0,
+      "fn": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "cohens_kappa": 1.0
+    },
+    "id_code_mixing": {
+      "total": 25,
+      "tp": 13,
+      "tn": 12,
+      "fp": 0,
+      "fn": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "cohens_kappa": 1.0
+    },
+    "id_register": {
+      "total": 25,
+      "tp": 13,
+      "tn": 12,
+      "fp": 0,
+      "fn": 0,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "cohens_kappa": 1.0
+    }
+  },
+  "disagreements": [
+    {
+      "id": "gr-15",
+      "category": "groundedness",
+      "human_pass": false,
+      "pred_pass": true,
+      "score": 0.698,
+      "reason": null
+    },
+    {
+      "id": "gr-23",
+      "category": "groundedness",
+      "human_pass": false,
+      "pred_pass": true,
+      "score": 0.8806,
+      "reason": null
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+name: Probe CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-and-eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install SDK & Server dependencies
+        run: |
+          pip install -e "sdk/python[dev]" -r server/requirements.txt pytest httpx
+
+      - name: Run SDK tests
+        working-directory: sdk/python
+        run: pytest -q
+
+      - name: Run Server API tests
+        working-directory: server
+        run: pytest -q
+
+      - name: Run 100-label calibration benchmark
+        run: python benchmarks/calibrate.py
+
+      - name: Run Probe CLI quality gate smoke check
+        run: |
+          probe eval run \
+            --dataset examples/ci_golden_cases.json \
+            --target examples.ci_demo_targets:good_target \
+            --scorers route_match,contains_keywords,id_language_match,id_code_mixing,id_register \
+            --fail-under 0.85 \
+            --no-upload
+
+  dashboard-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+      - name: Next.js production build
+        run: npm run build
