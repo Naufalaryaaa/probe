@@ -75,6 +75,32 @@ def test_ingest_is_idempotent(client):
     assert client.get("/v1/traces/t1", headers=AUTH).json()["summary"]["span_count"] == 1
 
 
+def test_ingest_batch_dedup_and_update(client):
+    dup_batch = {
+        "spans": [
+            span("root", name="first-name", status="ok"),
+            span("root", name="updated-name", status="error", error="later-wins"),
+        ]
+    }
+    r1 = client.post("/v1/spans", json=dup_batch, headers=AUTH)
+    assert r1.status_code == 202 and r1.json() == {"accepted": 2}
+    detail = client.get("/v1/traces/t1", headers=AUTH).json()
+    assert detail["summary"]["span_count"] == 1
+    assert detail["spans"][0]["name"] == "updated-name"
+    assert detail["spans"][0]["status"] == "error"
+
+    r2 = client.post(
+        "/v1/spans",
+        json={"spans": [span("root", name="second-request-name", status="ok", error=None)]},
+        headers=AUTH,
+    )
+    assert r2.status_code == 202
+    detail2 = client.get("/v1/traces/t1", headers=AUTH).json()
+    assert detail2["summary"]["span_count"] == 1
+    assert detail2["spans"][0]["name"] == "second-request-name"
+    assert detail2["spans"][0]["status"] == "ok"
+
+
 def test_validation_rejects_unknown_kind(client):
     r = client.post("/v1/spans", json={"spans": [span("x", kind="weird")]}, headers=AUTH)
     assert r.status_code == 422

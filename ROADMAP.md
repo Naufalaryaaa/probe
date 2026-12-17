@@ -7,7 +7,7 @@ Goal: a shippable, demo-able portfolio project in ~7 weeks. Each phase ends with
 - [x] Ingest API: `POST /v1/spans` (idempotent upsert), `GET /v1/traces`, `GET /v1/traces/{id}`
 - [x] SQLite (dev) / Postgres (Docker), tests for SDK and API
 - [x] Instrument InsightDock: wrap `GeminiClient`, `AgenticRouter`, `hybrid_retrieve` & `run_text_to_sql` via optional telemetry shim
-- [ ] Deploy API (Render/Fly.io + Neon Postgres) so InsightDock's live demo sends real traces
+- [x] Deploy API & Dashboard (Vercel Services + Neon Postgres at `https://probe-eval.vercel.app`; InsightDock live telemetry wiring ready via env vars)
 
 ## Phase 2: Dashboard → **MVP** (week 2)
 - [x] Next.js app: trace list (status, latency, tokens, cost), filters by project/status/search

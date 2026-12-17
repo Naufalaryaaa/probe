@@ -2,9 +2,16 @@
 
 > **LLM observability & evaluation for AI apps, with a CI quality gate and first-class support for Indonesian-language models.**
 
-Probe records every step of an LLM application (retrieval, prompts, model calls, tool calls, cost, latency) as a trace, evaluates datasets across prompt/model experiments with automatic scorers and side-by-side diffs, and (next) runs Indonesian LLM-as-judge checks on every pull request.
+Probe records every step of an LLM application (retrieval, prompts, model calls, tool calls, cost, latency) as a trace, evaluates datasets across prompt/model experiments with automatic scorers and side-by-side diffs, and runs Indonesian LLM-as-judge checks on every pull request.
 
-**Status:** Phase 5 CI Quality Gate complete. Tracing SDK, ingest/eval API, Next.js dashboard (traces + `/evals` comparison UI), Indonesian & LLM-as-judge scorers, `probe eval run` CLI, and GitHub Action PR gates work today; hosted deployment and scale benchmarks are next. See [ROADMAP.md](ROADMAP.md).
+**Status:** Live on Vercel Services + Neon Postgres, with Phase 5 CI Quality Gate and ingest load benchmark complete. Tracing SDK, ingest/eval API, Next.js dashboard (traces + `/evals` comparison UI), Indonesian & LLM-as-judge scorers, `probe eval run` CLI, and GitHub Action PR gates work in production today. See [ROADMAP.md](ROADMAP.md).
+
+### Live Demo
+
+**Try it live (no sign-up required — public read-only mode on Neon Postgres + built-in Guest Demo fallback):**
+- **Traces & Telemetry Dashboard:** **[https://probe-eval.vercel.app](https://probe-eval.vercel.app)**
+- **Evaluations & Side-by-Side Diffs (`/evals`):** **[https://probe-eval.vercel.app/evals](https://probe-eval.vercel.app/evals)**
+- **FastAPI OpenAPI Docs (`/docs`):** **[https://probe-eval.vercel.app/docs](https://probe-eval.vercel.app/docs)**
 
 ## Why
 
@@ -12,7 +19,7 @@ Shipping an AI feature is easy; knowing whether it still works after you change 
 
 1. **What happened?** Nested trace waterfall of each request: which documents were retrieved, what the model saw, what it answered, and where it failed.
 2. **What did it cost?** Tokens, USD, p50/p95 latency, and error rates per day, model, and project.
-3. **Did it get worse?** Evaluation datasets with automatic scorers, run in CI, blocking regressions (planned).
+3. **Did it get worse?** Evaluation datasets with automatic scorers, run in CI, blocking prompt and model regressions.
 
 Used by [InsightDock AI](https://insightdock-ai.vercel.app) (`backend/app/core/telemetry.py` + `AgenticRouter`).
 
@@ -189,7 +196,7 @@ k6 run benchmarks/k6_ingest.js
 
 ## Deployment
 
-See [DEPLOY.md](DEPLOY.md) for step-by-step deployment using [`render.yaml`](render.yaml) (FastAPI + Postgres) and Vercel (`dashboard/`).
+Live production runs as a single **Vercel Services** project ([`vercel.json`](vercel.json)) with Next.js (`dashboard/`) + FastAPI (`server/`) backed by **Neon Postgres**. See [DEPLOY.md](DEPLOY.md) for both the **Vercel Services + Neon** guide and the **Render (`render.yaml`) + Vercel** Docker alternative.
 
 ## Development
 

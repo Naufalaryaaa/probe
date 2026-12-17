@@ -7,9 +7,11 @@ __pycache__/
 .pytest_cache/
 .env
 .env.local
+.env.*.local
 .DS_Store
 node_modules/
 .next/
 dist/
 next-env.d.ts
 *.tsbuildinfo
+.vercel/

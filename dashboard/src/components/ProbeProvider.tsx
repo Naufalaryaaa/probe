@@ -19,8 +19,22 @@ interface ProbeContextValue {
   switchToDemo: () => void;
 }
 
-const DEFAULT_ENDPOINT =
-  process.env.NEXT_PUBLIC_PROBE_API_URL?.trim() || "http://localhost:8100";
+const SSR_FALLBACK_ENDPOINT = "http://localhost:8100";
+
+function getDefaultEndpoint(): string {
+  const configured = process.env.NEXT_PUBLIC_PROBE_API_URL?.trim().replace(/\/+$/, "");
+  if (configured) {
+    return configured;
+  }
+  if (typeof window !== "undefined") {
+    const { hostname, port, origin } = window.location;
+    if ((hostname === "localhost" || hostname === "127.0.0.1") && port === "3001") {
+      return SSR_FALLBACK_ENDPOINT;
+    }
+    return origin.replace(/\/+$/, "");
+  }
+  return SSR_FALLBACK_ENDPOINT;
+}
 
 const STORAGE_ENDPOINT = "probe.endpoint";
 const STORAGE_API_KEY = "probe.apiKey";
@@ -35,7 +49,9 @@ function isLocalEndpoint(url: string): boolean {
 export function ProbeProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [mode, setModeState] = useState<DataMode>("live");
-  const [endpoint, setEndpoint] = useState(DEFAULT_ENDPOINT);
+  const [endpoint, setEndpoint] = useState(
+    process.env.NEXT_PUBLIC_PROBE_API_URL?.trim().replace(/\/+$/, "") || SSR_FALLBACK_ENDPOINT,
+  );
   const [apiKey, setApiKey] = useState("");
   const [serverPublicDemo, setServerPublicDemo] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>("checking");
@@ -47,7 +63,7 @@ export function ProbeProvider({ children }: { children: React.ReactNode }) {
       targetKey: string,
       preferredMode: DataMode | null,
     ): Promise<boolean> => {
-      const cleanEndpoint = targetEndpoint.trim().replace(/\/+$/, "") || DEFAULT_ENDPOINT;
+      const cleanEndpoint = targetEndpoint.trim().replace(/\/+$/, "") || getDefaultEndpoint();
       const cleanKey = targetKey.trim();
       setConnectionState("checking");
       setConnectionMessage(null);
@@ -111,7 +127,7 @@ export function ProbeProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    const savedEndpoint = localStorage.getItem(STORAGE_ENDPOINT) || DEFAULT_ENDPOINT;
+    const savedEndpoint = localStorage.getItem(STORAGE_ENDPOINT) || getDefaultEndpoint();
     const savedKey = localStorage.getItem(STORAGE_API_KEY) || "";
     const rawMode = localStorage.getItem(STORAGE_MODE);
     const preferredMode: DataMode | null =
@@ -132,7 +148,7 @@ export function ProbeProvider({ children }: { children: React.ReactNode }) {
 
   const connectToLive = useCallback(
     async (nextEndpoint: string, nextApiKey: string) => {
-      const cleanEp = nextEndpoint.trim().replace(/\/+$/, "") || DEFAULT_ENDPOINT;
+      const cleanEp = nextEndpoint.trim().replace(/\/+$/, "") || getDefaultEndpoint();
       const cleanKey = nextApiKey.trim();
       localStorage.setItem(STORAGE_ENDPOINT, cleanEp);
       localStorage.setItem(STORAGE_API_KEY, cleanKey);

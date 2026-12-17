@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 
-from sqlalchemy import JSON, BigInteger, Float, ForeignKey, Index, String, Text, create_engine
+from sqlalchemy import JSON, BigInteger, Float, ForeignKey, Index, String, Text, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 DATABASE_URL_RAW = os.getenv("DATABASE_URL", "sqlite:///./probe.db")
@@ -122,4 +122,10 @@ class ExperimentResultRow(Base):
 
 
 def create_schema() -> None:
-    Base.metadata.create_all(engine)
+    if _is_sqlite:
+        Base.metadata.create_all(engine)
+        return
+    # Serialize concurrent serverless cold-start DDL across PgBouncer poolers.
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(84729104)"))
+        Base.metadata.create_all(bind=conn)

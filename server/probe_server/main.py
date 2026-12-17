@@ -14,6 +14,8 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from probe_server.auth import API_KEY, _is_public_demo, require_key, require_read_key
 from probe_server.db import SessionLocal, SpanRow, create_schema
@@ -75,10 +77,33 @@ def get_config() -> dict[str, Any]:
 
 @app.post("/v1/spans", status_code=202, dependencies=[Depends(require_key)])
 def ingest(batch: SpanBatch) -> dict[str, int]:
-    # merge() = upsert on span_id, so SDK retries never create duplicates.
+    if not batch.spans:
+        return {"accepted": 0}
+
+    # Deduplicate by span_id (last write wins) before single-statement bulk upsert.
+    deduped = {s.span_id: s.model_dump() for s in batch.spans}
+    rows = list(deduped.values())
+
     with SessionLocal.begin() as db:
-        for s in batch.spans:
-            db.merge(SpanRow(**s.model_dump()))
+        dialect = db.get_bind().dialect.name
+        insert_fn = (
+            pg_insert
+            if dialect == "postgresql"
+            else sqlite_insert
+            if dialect == "sqlite"
+            else None
+        )
+        if insert_fn is not None:
+            stmt = insert_fn(SpanRow).values(rows)
+            update_cols = {
+                col.name: getattr(stmt.excluded, col.name)
+                for col in SpanRow.__table__.columns
+                if not col.primary_key
+            }
+            db.execute(stmt.on_conflict_do_update(index_elements=["span_id"], set_=update_cols))
+        else:
+            for r in rows:
+                db.merge(SpanRow(**r))
     return {"accepted": len(batch.spans)}
 
 
